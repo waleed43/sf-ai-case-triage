@@ -1,0 +1,78 @@
+<template>
+    <lightning-card title="AI Triage" icon-name="standard:bot">
+        <div slot="actions">
+            <lightning-button-icon
+                icon-name="utility:refresh"
+                alternative-text="Refresh"
+                title="Refresh"
+                onclick={handleRefresh}
+                class="slds-m-right_x-small"
+            ></lightning-button-icon>
+            <lightning-button
+                label="Re-run AI triage"
+                icon-name="utility:einstein"
+                onclick={handleRerun}
+                disabled={rerunDisabled}
+                data-id="rerun"
+            ></lightning-button>
+        </div>
+
+        <div class="slds-p-horizontal_medium">
+            <template lwc:if={error}>
+                <p class="slds-text-color_error" data-id="error">{error}</p>
+            </template>
+
+            <template lwc:if={hasTriage}>
+                <template lwc:if={isQueued}>
+                    <div class="slds-is-relative slds-p-vertical_small" data-id="queued">
+                        <lightning-spinner alternative-text="Triage running" size="small"></lightning-spinner>
+                        <p class="slds-text-color_weak slds-p-top_large">AI triage is running in the background…</p>
+                    </div>
+                </template>
+                <template lwc:else>
+                    <template lwc:if={isFallback}>
+                        <div
+                            class="slds-notify slds-notify_alert slds-alert_warning slds-m-bottom_small"
+                            role="alert"
+                            data-id="fallback"
+                        >
+                            <span>AI was unavailable, so priority was set by keyword and origin rules.</span>
+                        </div>
+                    </template>
+
+                    <p class="slds-text-title_caps slds-m-bottom_xx-small">Summary</p>
+                    <p class="slds-m-bottom_small" data-id="summary">{triage.AI_Summary__c}</p>
+
+                    <lightning-layout multiple-rows>
+                        <lightning-layout-item size="4">
+                            <p class="slds-text-title_caps">Priority</p>
+                            <span class={priorityClass} data-id="priority">{triage.Priority}</span>
+                        </lightning-layout-item>
+                        <lightning-layout-item size="4">
+                            <p class="slds-text-title_caps">Category</p>
+                            <p data-id="category">{categoryLabel}</p>
+                        </lightning-layout-item>
+                        <lightning-layout-item size="4">
+                            <p class="slds-text-title_caps">Sentiment</p>
+                            <p data-id="sentiment">{sentimentLabel}</p>
+                        </lightning-layout-item>
+                    </lightning-layout>
+
+                    <template lwc:if={triage.AI_Last_Triaged__c}>
+                        <p class="slds-text-color_weak slds-text-body_small slds-m-top_small">
+                            Source: {triage.AI_Triage_Status__c} ·
+                            <lightning-formatted-date-time
+                                value={triage.AI_Last_Triaged__c}
+                                year="numeric"
+                                month="short"
+                                day="2-digit"
+                                hour="2-digit"
+                                minute="2-digit"
+                            ></lightning-formatted-date-time>
+                        </p>
+                    </template>
+                </template>
+            </template>
+        </div>
+    </lightning-card>
+</template>
