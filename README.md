@@ -114,8 +114,10 @@ After deploy:
 
 1. **Add the key.** In Setup, go to **Named Credentials → External Credentials → LLM API → Principals → LLM_Principal**. Add an authentication parameter named `ApiKey` with your LLM API key. Use a placeholder such as `sk-REPLACE_ME` if you only want to see the fallback.
 2. **Assign the permission set.** `AI_Case_Triage` must be assigned to every user who creates Cases, including integration users, because the job runs as that user.
-3. **Add the panel.** Open a Case, click **Edit Page**, drag **AI Case Triage Panel** onto the layout, then save and activate.
+3. **The panel is already on the page.** The deploy includes the `Case_AI_Triage_Record_Page` FlexiPage and sets it as the org default Case record page, using an action override on `Case.object-meta.xml`. Remove that override if your org has its own Case page, and add the **AI Case Triage Panel** in Lightning App Builder instead.
 4. **Optional.** In Setup, go to **Custom Settings → AI Triage Settings** to set `Model__c` (default `gpt-4o-mini`) or tick `Disabled__c`.
+
+Optional demo data: `sf apex run --file scripts/apex/demo-data.apex` creates a few clearly fake "Demo" Accounts and Cases.
 
 To try it, create a Case with the subject "Our site is down". With a valid key you get an AI summary. With no key or a bad key, the rules set **High** and the panel shows the fallback banner.
 
@@ -140,9 +142,27 @@ A GitHub Actions workflow that runs the same checks is included at `ci/github-ac
 - Lightning Web Components: `@wire` with a cacheable Apex method, imperative Apex, `refreshApex`, toasts, polling and the `lwc:if` directive
 - Jest testing for LWC, ESLint, Prettier, and GitHub Actions CI
 
-## Screenshots and demo
+## Tested in a Developer Edition org
 
-Screenshots and a short demo video will be added after the project is deployed to a Developer Edition org. The code has not been deployed to an org yet. Apex tests are written but have not been run in an org, while the LWC Jest tests, linting and formatting checks pass locally.
+Deployed with `sf project deploy start` to a free Salesforce Developer Edition org on 2 Dec 2026. The Apex tests were run there with `sf apex run test --code-coverage`:
+
+| Tests | Result      | Coverage of this project's classes and triggers |
+| ----- | ----------- | ----------------------------------------------- |
+| 21    | all passing | **98.3%** (169/172 lines)                       |
+
+![Apex test results](docs/screenshots/apex-test-results.png)
+
+## Screenshots
+
+These are from the demo org, with clearly fake "Demo" Cases. **No LLM key is set in the demo org**, so every Case shows the rule-based fallback path: the panel's banner, priority from keywords and origin, and the error kept on the record. With a real key in the External Credential, the same panel shows the AI summary, category and sentiment.
+
+**"Checkout page is down" from Phone → High (keywords + origin)**
+
+![AI Triage panel on a Case record page](docs/screenshots/case-triage-panel.png)
+
+**"Export to CSV failed" from Email → Medium**
+
+![AI Triage panel, medium priority](docs/screenshots/case-triage-medium.png)
 
 ## Licence
 
