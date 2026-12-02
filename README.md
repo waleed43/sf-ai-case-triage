@@ -4,6 +4,12 @@
 
 When a Case is created, an LLM reads it in the background and fills in a **summary, priority, category and sentiment**. Agents see the result in a Lightning Web Component on the Case page and can re-run it with one click. If the AI is down or returns something unusable, **keyword and origin rules still set a priority**, so no Case is left untriaged.
 
+## Demo video
+
+[![Demo of sf-ai-case-triage](docs/demo/demo.gif)](docs/demo/demo.mp4)
+
+Click the preview to open the full 38 s walkthrough ([`docs/demo/demo.mp4`](docs/demo/demo.mp4)), recorded in a Salesforce Developer Edition org with clearly fake "Demo" data. Opens a Demo Case, runs **Re-run AI triage**, and shows the rule-based fallback result (no LLM key is set in the demo org) on three Cases.
+
 ## The problem
 
 Support agents read every new Case before they can sort it. Urgent problems ("our site is down") wait in the same queue as simple questions, and priority depends on whoever happens to pick the Case up.
