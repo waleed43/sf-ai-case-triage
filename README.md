@@ -8,7 +8,7 @@ When a Case is created, an LLM reads it in the background and fills in a **summa
 
 [![Demo of sf-ai-case-triage](docs/demo/demo.gif)](docs/demo/demo.mp4)
 
-Click the preview to open the full 55 s walkthrough ([`docs/demo/demo.mp4`](docs/demo/demo.mp4)), recorded in a Salesforce Developer Edition org with clearly fake "Demo" data. It opens a Demo Case, runs **Re-run AI triage**, and shows the result from a real LLM call (a Google Gemini model through its OpenAI-compatible endpoint): summary, priority, category and sentiment, with the source shown as AI. Two more Cases show different results. The video recording used a temporary key that was removed from the org afterwards, so the demo org itself is back to the rules fallback.
+Click the preview to open the full 56 s walkthrough with English voiceover ([`docs/demo/demo.mp4`](docs/demo/demo.mp4); [transcript](docs/demo/narration.md)), recorded in a Salesforce Developer Edition org with clearly fake "Demo" data. It opens a Demo Case, runs **Re-run AI triage**, and shows the result from a real LLM call (a Google Gemini model through its OpenAI-compatible endpoint): summary, priority, category and sentiment, with the source shown as AI. Two more Cases show different results. The video recording used a temporary key that was removed from the org afterwards, so the demo org itself is back to the rules fallback.
 
 ## The problem
 
