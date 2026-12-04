@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Chat_Path__c</fullName>
+    <description
+    >Path of the chat completions endpoint, appended to the LLM_API Named Credential URL. Defaults to /v1/chat/completions (OpenAI). Gemini's OpenAI-compatible endpoint uses /v1beta/openai/chat/completions.</description>
+    <label>Chat Path</label>
+    <length>150</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>

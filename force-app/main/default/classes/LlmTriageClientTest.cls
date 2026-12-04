@@ -50,4 +50,39 @@ private class LlmTriageClientTest {
             Assert.isTrue(e.getMessage().startsWith('Invalid JSON'));
         }
     }
+
+    @IsTest
+    static void chatPathDefaultsAndNormalises() {
+        AiTriageConfig.settingsOverride = new AI_Triage_Settings__c();
+        Assert.areEqual('/v1/chat/completions', AiTriageConfig.chatPath());
+        AiTriageConfig.settingsOverride = new AI_Triage_Settings__c(Chat_Path__c = '  v1beta/openai/chat/completions ');
+        Assert.areEqual('/v1beta/openai/chat/completions', AiTriageConfig.chatPath());
+        AiTriageConfig.settingsOverride = new AI_Triage_Settings__c(Chat_Path__c = '/custom/chat');
+        Assert.areEqual('/custom/chat', AiTriageConfig.chatPath());
+    }
+
+    @IsTest
+    static void parseAcceptsMarkdownFencedJson() {
+        String fenced = '```json\n{"summary":"Site is down","priority":"high","category":"Outage","sentiment":"Negative"}\n```';
+        TriageResult r = LlmTriageClient.parse(LlmCalloutMock.withContent(fenced).body);
+        Assert.areEqual('High', r.priority);
+        Assert.areEqual('Site is down', r.summary);
+        Assert.areEqual('{"a":1}', LlmTriageClient.stripCodeFence('```\n{"a":1}\n```'));
+        Assert.areEqual('', LlmTriageClient.stripCodeFence(null));
+    }
+
+    @IsTest
+    static void calloutUsesConfiguredPathAndNamedCredential() {
+        AiTriageConfig.settingsOverride = new AI_Triage_Settings__c(
+            Chat_Path__c = '/v1beta/openai/chat/completions',
+            Model__c = 'gemini-test'
+        );
+        LlmCalloutMock mock = LlmCalloutMock.success('Medium', 'Bug', 'Neutral');
+        Test.setMock(HttpCalloutMock.class, mock);
+        TriageResult r = new LlmTriageClient().triage(new Case(Subject = 'Hi', Description = 'Body'));
+        Assert.areEqual('callout:LLM_API/v1beta/openai/chat/completions', mock.lastRequest.getEndpoint());
+        Assert.isTrue(mock.lastRequest.getBody().contains('gemini-test'));
+        Assert.isNull(mock.lastRequest.getHeader('Authorization'), 'Apex never sets the key');
+        Assert.areEqual('AI', r.source);
+    }
 }

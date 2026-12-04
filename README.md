@@ -8,7 +8,7 @@ When a Case is created, an LLM reads it in the background and fills in a **summa
 
 [![Demo of sf-ai-case-triage](docs/demo/demo.gif)](docs/demo/demo.mp4)
 
-Click the preview to open the full 38 s walkthrough ([`docs/demo/demo.mp4`](docs/demo/demo.mp4)), recorded in a Salesforce Developer Edition org with clearly fake "Demo" data. Opens a Demo Case, runs **Re-run AI triage**, and shows the rule-based fallback result (no LLM key is set in the demo org) on three Cases.
+Click the preview to open the full 55 s walkthrough ([`docs/demo/demo.mp4`](docs/demo/demo.mp4)), recorded in a Salesforce Developer Edition org with clearly fake "Demo" data. It opens a Demo Case, runs **Re-run AI triage**, and shows the result from a real LLM call (a Google Gemini model through its OpenAI-compatible endpoint): summary, priority, category and sentiment, with the source shown as AI. Two more Cases show different results. The video recording used a temporary key that was removed from the org afterwards, so the demo org itself is back to the rules fallback.
 
 ## The problem
 
@@ -17,11 +17,12 @@ Support agents read every new Case before they can sort it. Urgent problems ("ou
 ## Features
 
 - **Async LLM callout.** A `Queueable` that implements `Database.AllowsCallouts` does the work, so saving a Case never waits on the AI. The trigger only enqueues the job.
-- **No key in code.** The endpoint is the `LLM_API` **Named Credential**. The API key lives on the `LLM_API` **External Credential** principal and is injected as the `Authorization` header by the platform. Apex only calls `callout:LLM_API/...`.
+- **No key in code.** The endpoint is the `LLM_API` **Named Credential**. The API key lives on the `LLM_API` **External Credential** principal and is injected as the `Authorization` header by the platform. Apex only calls `callout:LLM_API` plus a configurable path.
 - **Rule-based fallback** when the LLM is disabled, the callout throws or times out, the API returns a non-2xx status, or the model returns invalid JSON or an unknown priority.
 - **Strict response validation.** JSON mode, temperature 0, and the priority and sentiment are checked against the picklist values before anything is written.
 - **Bulk-safe.** Up to 50 Cases per job (callout limit is 100). The remaining Cases are chained into a new job. All callouts happen before a single DML.
 - **LWC panel** (`caseTriagePanel`): summary, colour-coded priority, category, sentiment, source (AI or Rules), last run time, a re-run button and auto-refresh while the job runs.
+- **Any OpenAI-compatible provider.** The base URL is on the Named Credential, and the chat path (`Chat_Path__c`) and model (`Model__c`) are on the `AI Triage Settings` custom setting. Defaults are OpenAI's. See [Using another provider](#using-another-openai-compatible-provider-eg-gemini).
 - **Kill switch.** Tick `Disabled__c` on the `AI Triage Settings` custom setting to use rules only.
 - **Tests.** Apex tests with an `HttpCalloutMock` cover the success path and every fallback path. Jest tests cover the LWC.
 
@@ -51,7 +52,7 @@ flowchart LR
 
 | Metadata                        | What it holds                                                                                                                                         |
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `externalCredentials/LLM_API`   | Custom auth protocol, a Named Principal `LLM_Principal`, and an auth header `Authorization: 'Bearer ' & {!$Credential.LLM_API.ApiKey}`                |
+| `externalCredentials/LLM_API`   | Custom auth protocol, a Named Principal `LLM_Principal`, and an auth header `Authorization: Bearer {!$Credential.LLM_API.ApiKey}`                     |
 | `namedCredentials/LLM_API`      | Base URL `https://api.openai.com` (change it for any OpenAI-compatible provider), linked to the External Credential, with formulas allowed in headers |
 | `permissionsets/AI_Case_Triage` | External Credential principal access, Apex class access and field permissions                                                                         |
 
@@ -121,11 +122,24 @@ After deploy:
 1. **Add the key.** In Setup, go to **Named Credentials → External Credentials → LLM API → Principals → LLM_Principal**. Add an authentication parameter named `ApiKey` with your LLM API key. Use a placeholder such as `sk-REPLACE_ME` if you only want to see the fallback.
 2. **Assign the permission set.** `AI_Case_Triage` must be assigned to every user who creates Cases, including integration users, because the job runs as that user.
 3. **The panel is already on the page.** The deploy includes the `Case_AI_Triage_Record_Page` FlexiPage and sets it as the org default Case record page, using an action override on `Case.object-meta.xml`. Remove that override if your org has its own Case page, and add the **AI Case Triage Panel** in Lightning App Builder instead.
-4. **Optional.** In Setup, go to **Custom Settings → AI Triage Settings** to set `Model__c` (default `gpt-4o-mini`) or tick `Disabled__c`.
+4. **Optional.** In Setup, go to **Custom Settings → AI Triage Settings** to set `Model__c` (default `gpt-4o-mini`), `Chat_Path__c` (default `/v1/chat/completions`) or tick `Disabled__c`.
 
 Optional demo data: `sf apex run --file scripts/apex/demo-data.apex` creates a few clearly fake "Demo" Accounts and Cases.
 
 To try it, create a Case with the subject "Our site is down". With a valid key you get an AI summary. With no key or a bad key, the rules set **High** and the panel shows the fallback banner.
+
+### Using another OpenAI-compatible provider (e.g. Gemini)
+
+The client sends a standard chat-completions request (JSON mode, temperature 0) with `Authorization: Bearer <key>`, so any compatible provider works. Change three things, none of them in code:
+
+| Setting                                                              | OpenAI (default)         | Google Gemini                                          |
+| -------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------ |
+| Named Credential `LLM API` → URL                                     | `https://api.openai.com` | `https://generativelanguage.googleapis.com`            |
+| Custom setting `AI Triage Settings` → `Chat_Path__c`                 | `/v1/chat/completions`   | `/v1beta/openai/chat/completions`                      |
+| Custom setting `AI Triage Settings` → `Model__c`                     | `gpt-4o-mini`            | a model your key can use, e.g. `gemini-3.1-flash-lite` |
+| External Credential `LLM API` → principal `LLM_Principal` → `ApiKey` | your OpenAI key          | your Gemini API key                                    |
+
+List the models your key can use with the provider's `/models` endpoint (for Gemini: `GET /v1beta/openai/models`). Some providers wrap the JSON in a markdown code fence even in JSON mode, so the parser strips a surrounding fence before validating. Keep the repo defaults as they are if you only deploy to try it out, and set the values per org in Setup.
 
 ## Local checks (no org needed)
 
@@ -150,23 +164,23 @@ A GitHub Actions workflow that runs the same checks is included at `ci/github-ac
 
 ## Tested in a Developer Edition org
 
-Deployed with `sf project deploy start` to a free Salesforce Developer Edition org on 2 Dec 2026. The Apex tests were run there with `sf apex run test --code-coverage`:
+Deployed with `sf project deploy start` to a free Salesforce Developer Edition org (first on 2 Dec 2026, re-run on 4 Dec 2026 after adding the configurable chat path). The Apex tests were run there with `sf apex run test --code-coverage`:
 
 | Tests | Result      | Coverage of this project's classes and triggers |
 | ----- | ----------- | ----------------------------------------------- |
-| 21    | all passing | **98.3%** (169/172 lines)                       |
+| 24    | all passing | **98.4%** (180/183 lines)                       |
 
 ![Apex test results](docs/screenshots/apex-test-results.png)
 
 ## Screenshots
 
-These are from the demo org, with clearly fake "Demo" Cases. **No LLM key is set in the demo org**, so every Case shows the rule-based fallback path: the panel's banner, priority from keywords and origin, and the error kept on the record. With a real key in the External Credential, the same panel shows the AI summary, category and sentiment.
+These are from the demo org, with clearly fake "Demo" Cases, taken while a real LLM key (Google Gemini via its OpenAI-compatible endpoint) was configured. The panel shows the AI summary, priority, category, sentiment and the source (AI). The key was removed from the org after recording. Without a key, or if the call fails, the same panel shows the rules fallback banner instead.
 
-**"Checkout page is down" from Phone → High (keywords + origin)**
+**"Checkout page is down" from Phone → High / Outage / Negative**
 
 ![AI Triage panel on a Case record page](docs/screenshots/case-triage-panel.png)
 
-**"Export to CSV failed" from Email → Medium**
+**"Export to CSV failed" from Email → Medium / Bug / Neutral**
 
 ![AI Triage panel, medium priority](docs/screenshots/case-triage-medium.png)
 

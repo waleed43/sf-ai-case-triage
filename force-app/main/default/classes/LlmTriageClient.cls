@@ -8,7 +8,7 @@ public with sharing class LlmTriageClient {
     }
 
     @TestVisible
-    private static final String ENDPOINT = 'callout:LLM_API/v1/chat/completions';
+    private static final String CREDENTIAL = 'callout:LLM_API';
     private static final Integer MAX_DESCRIPTION = 6000;
     private static final Set<String> PRIORITIES = new Set<String>{ 'High', 'Medium', 'Low' };
     private static final Set<String> SENTIMENTS = new Set<String>{ 'Positive', 'Neutral', 'Negative' };
@@ -22,7 +22,7 @@ public with sharing class LlmTriageClient {
 
     public TriageResult triage(Case c) {
         HttpRequest req = new HttpRequest();
-        req.setEndpoint(ENDPOINT);
+        req.setEndpoint(CREDENTIAL + AiTriageConfig.chatPath());
         req.setMethod('POST');
         req.setTimeout(30000);
         req.setHeader('Content-Type', 'application/json');
@@ -72,7 +72,7 @@ public with sharing class LlmTriageClient {
             Map<String, Object> root = (Map<String, Object>) JSON.deserializeUntyped(body);
             List<Object> choices = (List<Object>) root.get('choices');
             Map<String, Object> message = (Map<String, Object>) ((Map<String, Object>) choices[0]).get('message');
-            data = (Map<String, Object>) JSON.deserializeUntyped((String) message.get('content'));
+            data = (Map<String, Object>) JSON.deserializeUntyped(stripCodeFence((String) message.get('content')));
         } catch (Exception e) {
             throw new LlmException('Invalid JSON from LLM: ' + e.getMessage());
         }
@@ -96,6 +96,16 @@ public with sharing class LlmTriageClient {
         r.summary = r.summary.abbreviate(32000);
         r.category = String.isBlank(r.category) ? 'General' : r.category.abbreviate(80);
         return r;
+    }
+
+    /** Some providers wrap JSON in a markdown code fence even in JSON mode. Remove it before parsing. */
+    @TestVisible
+    private static String stripCodeFence(String content) {
+        String s = content == null ? '' : content.trim();
+        if (s.startsWith('```')) {
+            s = s.replaceFirst('^```[a-zA-Z]*\\s*', '').replaceFirst('\\s*```$', '');
+        }
+        return s.trim();
     }
 
     private static String asString(Object o) {
